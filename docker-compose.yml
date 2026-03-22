@@ -1,0 +1,117 @@
+services:
+  service-registry:
+    build:
+      context: ./backend
+      dockerfile: service-registry/Dockerfile
+    ports:
+      - "8761:8761"
+
+  auth-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: authdb
+      POSTGRES_USER: locauto
+      POSTGRES_PASSWORD: locauto
+    ports:
+      - "5433:5432"
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+
+  catalog-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: catalogdb
+      POSTGRES_USER: locauto
+      POSTGRES_PASSWORD: locauto
+    ports:
+      - "5434:5432"
+    volumes:
+      - catalog-db-data:/var/lib/postgresql/data
+
+  booking-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bookingdb
+      POSTGRES_USER: locauto
+      POSTGRES_PASSWORD: locauto
+    ports:
+      - "5435:5432"
+    volumes:
+      - booking-db-data:/var/lib/postgresql/data
+
+  auth-service:
+    build:
+      context: ./backend
+      dockerfile: auth-service/Dockerfile
+    depends_on:
+      - service-registry
+      - auth-db
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://auth-db:5432/authdb
+      SPRING_DATASOURCE_USERNAME: locauto
+      SPRING_DATASOURCE_PASSWORD: locauto
+      JWT_SECRET: locauto-jwt-secret-key-change-me-1234567890
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka
+    ports:
+      - "8081:8081"
+
+  catalog-service:
+    build:
+      context: ./backend
+      dockerfile: catalog-service/Dockerfile
+    depends_on:
+      - service-registry
+      - catalog-db
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://catalog-db:5432/catalogdb
+      SPRING_DATASOURCE_USERNAME: locauto
+      SPRING_DATASOURCE_PASSWORD: locauto
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka
+    ports:
+      - "8082:8082"
+
+  booking-service:
+    build:
+      context: ./backend
+      dockerfile: booking-service/Dockerfile
+    depends_on:
+      - service-registry
+      - booking-db
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://booking-db:5432/bookingdb
+      SPRING_DATASOURCE_USERNAME: locauto
+      SPRING_DATASOURCE_PASSWORD: locauto
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka
+    ports:
+      - "8083:8083"
+
+  gateway-service:
+    build:
+      context: ./backend
+      dockerfile: gateway-service/Dockerfile
+    depends_on:
+      - service-registry
+      - auth-service
+      - catalog-service
+      - booking-service
+    environment:
+      JWT_SECRET: locauto-jwt-secret-key-change-me-1234567890
+      SERVICES_AUTH_URL: http://auth-service:8081
+      SERVICES_CATALOG_URL: http://catalog-service:8082
+      SERVICES_BOOKING_URL: http://booking-service:8083
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+    depends_on:
+      - gateway-service
+    ports:
+      - "5173:80"
+
+volumes:
+  auth-db-data:
+  catalog-db-data:
+  booking-db-data:

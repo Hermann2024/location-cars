@@ -1,0 +1,11 @@
+.idea/
+.run-logs/
+
+frontend/node_modules/
+frontend/dist/
+
+backend/**/target/
+
+*.log
+Thumbs.db
+Desktop.ini
